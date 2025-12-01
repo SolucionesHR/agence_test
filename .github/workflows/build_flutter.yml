@@ -86,3 +86,99 @@ jobs:
         with:
           name: android-${{ env.APP_NAME }}-${{ env.VERSION }}
           path: build/app/outputs/flutter-apk/${{ env.SAFE_APP_NAME }}_${{ env.SAFE_VERSION }}_android.apk
+
+  build-ios:
+    needs: extract-version
+    runs-on: macos-latest
+    env:
+      APP_NAME: ${{ needs.extract-version.outputs.app-name }}
+      VERSION: ${{ needs.extract-version.outputs.version }}
+      SAFE_APP_NAME: ${{ needs.extract-version.outputs.safe-app-name }}
+      SAFE_VERSION: ${{ needs.extract-version.outputs.safe-version }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.x'
+          channel: 'stable'
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build iOS IPA
+        run: flutter build ipa --release
+
+      - name: Rename IPA with safe app name and version
+        run: |
+          IPA_NAME="${{ env.SAFE_APP_NAME }}_${{ env.SAFE_VERSION }}_ios.ipa"
+          echo "📦 Renaming to: $IPA_NAME"
+          mv build/ios/ipa/app.ipa "build/ios/ipa/${IPA_NAME}"
+
+      - name: Upload iOS IPA as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-${{ env.APP_NAME }}-${{ env.VERSION }}
+          path: build/ios/ipa/${{ env.SAFE_APP_NAME }}_${{ env.SAFE_VERSION }}_ios.ipa
+
+  create-release:
+    needs: [extract-version, build-android, build-ios]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      APP_NAME: ${{ needs.extract-version.outputs.app-name }}
+      VERSION: ${{ needs.extract-version.outputs.version }}
+      SAFE_APP_NAME: ${{ needs.extract-version.outputs.safe-app-name }}
+      SAFE_VERSION: ${{ needs.extract-version.outputs.safe-version }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download Android APK
+        uses: actions/download-artifact@v4
+        with:
+          name: android-${{ env.APP_NAME }}-${{ env.VERSION }}
+          path: ./android-artifacts
+
+      - name: Download iOS IPA
+        uses: actions/download-artifact@v4
+        with:
+          name: ios-${{ env.APP_NAME }}-${{ env.VERSION }}
+          path: ./ios-artifacts
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VERSION }}
+          name: Release ${{ env.VERSION }} - ${{ env.APP_NAME }}
+          body: |
+            ## 📋 Cambios en esta versión
+            
+            **Información de Build:**
+            - 📱 Aplicación: ${{ env.APP_NAME }}
+            - 📦 Versión: ${{ env.VERSION }}
+            - ⏰ Fecha: ${{ github.event.head_commit.timestamp }}
+            - 👤 Autor: ${{ github.actor }}
+            
+            **Archivos disponibles:**
+            - 🤖 Android APK: `${{ env.SAFE_APP_NAME }}_${{ env.SAFE_VERSION }}_android.apk`
+            - 🍎 iOS IPA: `${{ env.SAFE_APP_NAME }}_${{ env.SAFE_VERSION }}_ios.ipa`
+            
+            ## 📥 Cómo descargar:
+            
+            1. **Android**: Descarga el `.apk` e instala en tu dispositivo
+            2. **iOS**: Descarga el `.ipa` para distribución o en TestFlight
+          draft: false
+          prerelease: false
+          files: |
+            ./android-artifacts/${{ env.SAFE_APP_NAME }}_${{ env.SAFE_VERSION }}_android.apk
+            ./ios-artifacts/${{ env.SAFE_APP_NAME }}_${{ env.SAFE_VERSION }}_ios.ipa
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
