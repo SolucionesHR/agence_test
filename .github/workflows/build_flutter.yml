@@ -1,0 +1,88 @@
+name: Build Flutter Android (Manual)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  extract-version:
+    runs-on: ubuntu-latest
+    outputs:
+      app-name: ${{ steps.extract.outputs.app-name }}
+      version: ${{ steps.extract.outputs.version }}
+      safe-app-name: ${{ steps.extract.outputs.safe-app-name }}
+      safe-version: ${{ steps.extract.outputs.safe-version }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Extract app name and version from pubspec.yaml
+        id: extract
+        run: |
+          # Extrae name - más confiable
+          APP_NAME=$(grep '^name:' pubspec.yaml | awk '{print $2}' | sed 's/"//g' | xargs)
+          
+          # Extrae version - más confiable
+          VERSION=$(grep '^version:' pubspec.yaml | awk '{print $2}' | sed 's/"//g' | xargs)
+          
+          # Validar que no estén vacíos
+          if [ -z "$APP_NAME" ]; then
+            echo "❌ ERROR: No se pudo extraer el nombre de la app"
+            exit 1
+          fi
+          
+          if [ -z "$VERSION" ]; then
+            echo "❌ ERROR: No se pudo extraer la versión"
+            exit 1
+          fi
+          
+          # Nombres seguros para archivos (espacios y especiales → _)
+          SAFE_APP_NAME=$(echo "$APP_NAME" | sed 's/[^a-zA-Z0-9]/_/g')
+          SAFE_VERSION=$(echo "$VERSION" | sed 's/[^a-zA-Z0-9._]/_/g')
+          
+          # Output
+          echo "✅ APP_NAME: $APP_NAME"
+          echo "✅ VERSION: $VERSION"
+          echo "✅ SAFE_APP_NAME: $SAFE_APP_NAME"
+          echo "✅ SAFE_VERSION: $SAFE_VERSION"
+          
+          echo "app-name=$APP_NAME" >> $GITHUB_OUTPUT
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "safe-app-name=$SAFE_APP_NAME" >> $GITHUB_OUTPUT
+          echo "safe-version=$SAFE_VERSION" >> $GITHUB_OUTPUT
+
+  build-android:
+    needs: extract-version
+    runs-on: ubuntu-latest
+    env:
+      APP_NAME: ${{ needs.extract-version.outputs.app-name }}
+      VERSION: ${{ needs.extract-version.outputs.version }}
+      SAFE_APP_NAME: ${{ needs.extract-version.outputs.safe-app-name }}
+      SAFE_VERSION: ${{ needs.extract-version.outputs.safe-version }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.x'
+          channel: 'stable'
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build Android APK
+        run: flutter build apk --release
+
+      - name: Rename APK with safe app name and version
+        run: |
+          APK_NAME="${{ env.SAFE_APP_NAME }}_${{ env.SAFE_VERSION }}_android.apk"
+          echo "📦 Renaming to: $APK_NAME"
+          mv build/app/outputs/flutter-apk/app-release.apk "build/app/outputs/flutter-apk/${APK_NAME}"
+
+      - name: Upload Android APK as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-${{ env.APP_NAME }}-${{ env.VERSION }}
+          path: build/app/outputs/flutter-apk/${{ env.SAFE_APP_NAME }}_${{ env.SAFE_VERSION }}_android.apk

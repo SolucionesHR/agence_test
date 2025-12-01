@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "466830663230",
+    "project_id": "agencetest-339dc",
+    "storage_bucket": "agencetest-339dc.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:466830663230:android:7cded180a56b8430987b6f",
+        "android_client_info": {
+          "package_name": "com.solucioneshr.agence_test"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBXdOAR8n8DqQ0HcpxUDEXH6ddylUOkG3o"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
