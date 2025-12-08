@@ -33,7 +33,7 @@
 
         <meta-data
             android:name="com.google.android.geo.API_KEY"
-            android:value="AIzaSyDNMhkPoyedOjLhqPJpe0IfHXThtUDIoWY"/>
+            android:value="Tu API KEY de google map"/>
 
     </application>
     <!-- Required to query activities that can process text, see:
